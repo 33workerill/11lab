@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>мобильный банк</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background-color: #F2F2F7;
+            color: #1C1C1E;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100vh;
+            max-height: 850px;
+            background-color: #F2F2F7;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        .screen {
+            width: 100%;
+            height: 100%;
+            padding: 24px;
+            display: none; 
+            flex-direction: column;
+            position: absolute;
+            top: 0; left: 0;
+            background-color: #F2F2F7;
+            overflow-y: auto;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .screen.active { display: flex; }
+
+        .header {
+            margin-top: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .header h2 { font-size: 28px; font-weight: 700; }
+
+        .back-btn {
+            background-color: #E5E5EA;
+            border: none; border-radius: 16px;
+            padding: 16px 20px;
+            font-size: 18px; font-weight: 600;
+            color: #1C1C1E; cursor: pointer;
+            margin-bottom: 20px;
+            display: flex; align-items: center; gap: 8px;
+            align-self: flex-start;
+        }
+        
+        .back-btn:active { background-color: #D1D1D6; }
+
+        .balance-card {
+            background-color: #FFFFFF;
+            border-radius: 28px; padding: 32px 20px;
+            text-align: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+            margin-bottom: 24px;
+        }
+
+        .balance-label { font-size: 18px; color: #8E8E93; margin-bottom: 8px; font-weight: 600; }
+        .balance-amount { font-size: 46px; font-weight: 800; }
+
+        .action-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+        .action-btn {
+            background-color: #FFFFFF; border: none; border-radius: 24px;
+            padding: 30px 16px; font-size: 22px; font-weight: 600;
+            cursor: pointer; display: flex; flex-direction: column;
+            align-items: center; gap: 12px;
+        }
+
+        .action-btn:active { transform: scale(0.96); background-color: #E5E5EA; }
+        .btn-icon { font-size: 32px; }
+
+        .list-item {
+            background-color: #FFFFFF; padding: 24px; border-radius: 20px;
+            margin-bottom: 16px; font-size: 22px; font-weight: 600;
+            display: flex; align-items: center; gap: 16px; cursor: pointer;
+        }
+        .list-item:active { background-color: #E5E5EA; transform: scale(0.98); }
+        .item-details { display: flex; flex-direction: column; gap: 4px; }
+        .item-subtitle { font-size: 16px; color: #8E8E93; font-weight: 400; }
+
+        .mic-fab {
+            position: absolute; bottom: 40px; left: 50%; transform: translateX(-50%);
+            width: 80px; height: 80px; background-color: #1C1C1E; color: #FFFFFF;
+            border: none; border-radius: 50%; font-size: 36px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.15); cursor: pointer; z-index: 10;
+        }
+
+        .voice-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(242, 242, 247, 0.95); backdrop-filter: blur(10px);
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 20; opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .voice-overlay.active { opacity: 1; pointer-events: auto; }
+        .listening-text { font-size: 28px; font-weight: 700; margin-top: 40px; text-align: center; padding: 0 20px; }
+        .pulse-ring {
+            width: 120px; height: 120px; background-color: rgba(28, 28, 30, 0.1); border-radius: 50%;
+            display: flex; justify-content: center; align-items: center; animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(28, 28, 30, 0.3); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 20px rgba(28, 28, 30, 0); }
+            100% { transform: scale(0.95); }
+        }
+
+        .close-btn {
+            position: absolute; bottom: 50px; padding: 16px 32px;
+            background-color: #E5E5EA; border: none; border-radius: 20px;
+            font-size: 20px; font-weight: 600;
+        }
+
+        /* стили для кастомной клавиатуры и ввода суммы */
+        .input-display {
+            background: #fff; border-radius: 20px; padding: 24px; text-align: right;
+            font-size: 40px; font-weight: 800; margin-bottom: 20px; color: #1C1C1E;
+        }
+        .input-display.empty { color: #8E8E93; }
+        
+        .numpad {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: auto;
+        }
+        .numpad-btn {
+            background: #fff; border: none; border-radius: 16px; font-size: 28px;
+            padding: 20px 0; font-weight: 600; box-shadow: 0 2px 10px rgba(0,0,0,0.02); cursor: pointer;
+        }
+        .numpad-btn:active { background: #E5E5EA; transform: scale(0.95); }
+        .numpad-btn.action { background: #E5E5EA; }
+        .numpad-btn.pay { background: #34C759; color: white; }
+        .numpad-btn.pay:disabled { background: #A1D6B2; cursor: not-allowed; transform: none; }
+
+        /* экран успеха */
+        .success-icon { font-size: 80px; margin-bottom: 20px; }
+        .success-text { font-size: 28px; font-weight: 700; text-align: center; margin-bottom: 40px; }
+        .primary-btn {
+            background: #1C1C1E; color: #fff; border: none; border-radius: 20px;
+            padding: 20px; font-size: 22px; font-weight: 600; width: 100%; cursor: pointer;
+        }
+
+        /* экран подтверждения голоса */
+        .confirm-box {
+            background: #fff; border-radius: 24px; padding: 30px 20px; text-align: center; margin-bottom: 30px;
+        }
+        .confirm-box h3 { font-size: 24px; margin-bottom: 10px; }
+        .confirm-box p { font-size: 32px; font-weight: 800; color: #34C759; }
+
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <div id="main-screen" class="screen active">
+            <div class="header"><h2>добро пожаловать!</h2></div>
+            <div class="balance-card">
+                <div class="balance-label">ваш баланс</div>
+                <div class="balance-amount" id="main-balance">120 000 ₸</div>
+            </div>
+            <div class="action-grid">
+                <button class="action-btn" onclick="openScreen('accounts-screen')">
+                    <span class="btn-icon">💳</span>мои счета
+                </button>
+                <button class="action-btn" onclick="openScreen('payments-screen')">
+                    <span class="btn-icon">🔄</span>платежи
+                </button>
+            </div>
+            <button class="mic-fab" onclick="startVoice()">🎤</button>
+        </div>
+
+        <div id="accounts-screen" class="screen">
+            <button class="back-btn" onclick="openScreen('main-screen')">⬅ назад</button>
+            <div class="header"><h2>мои счета</h2></div>
+            <div class="list-item">
+                <span class="btn-icon">💳</span>
+                <div class="item-details">
+                    <span>пенсионная карта</span>
+                    <span class="item-subtitle" id="card-balance">120 000 ₸</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="payments-screen" class="screen">
+            <button class="back-btn" onclick="openScreen('main-screen')">⬅ назад</button>
+            <div class="header"><h2>платежи</h2></div>
+            <div class="list-item" onclick="openScreen('utility-screen')">
+                <span class="btn-icon">🏠</span>
+                <div class="item-details">
+                    <span>коммуналка</span>
+                    <span class="item-subtitle">севказэнерго, вода, кск</span>
+                </div>
+            </div>
+            <div class="list-item" onclick="preparePayment('пополнение телефона')">
+                <span class="btn-icon">📱</span>
+                <div class="item-details">
+                    <span>телефон</span>
+                    <span class="item-subtitle">любой оператор</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="utility-screen" class="screen">
+            <button class="back-btn" onclick="openScreen('payments-screen')">⬅ назад</button>
+            <div class="header"><h2>коммуналка</h2></div>
+            <div class="list-item" onclick="preparePayment('севказэнерго (свет)')">
+                <span class="btn-icon">⚡</span>
+                <div class="item-details"><span>севказэнерго</span></div>
+            </div>
+            <div class="list-item" onclick="preparePayment('кызылжар су')">
+                <span class="btn-icon">💧</span>
+                <div class="item-details"><span>кызылжар су</span></div>
+            </div>
+        </div>
+
+        <div id="amount-screen" class="screen">
+            <button class="back-btn" onclick="openScreen('main-screen')">⬅ отмена</button>
+            <div class="header"><h2 id="payment-target-title">оплата</h2></div>
+            
+            <div class="input-display empty" id="amount-display">0 ₸</div>
+            
+            <div class="numpad">
+                <button class="numpad-btn" onclick="pressKey(1)">1</button>
+                <button class="numpad-btn" onclick="pressKey(2)">2</button>
+                <button class="numpad-btn" onclick="pressKey(3)">3</button>
+                <button class="numpad-btn" onclick="pressKey(4)">4</button>
+                <button class="numpad-btn" onclick="pressKey(5)">5</button>
+                <button class="numpad-btn" onclick="pressKey(6)">6</button>
+                <button class="numpad-btn" onclick="pressKey(7)">7</button>
+                <button class="numpad-btn" onclick="pressKey(8)">8</button>
+                <button class="numpad-btn" onclick="pressKey(9)">9</button>
+                <button class="numpad-btn action" onclick="clearAmount()">C</button>
+                <button class="numpad-btn" onclick="pressKey(0)">0</button>
+                <button class="numpad-btn pay" id="pay-btn" onclick="processPayment()" disabled>✓</button>
+            </div>
+        </div>
+
+        <div id="success-screen" class="screen" style="justify-content: center; align-items: center;">
+            <div class="success-icon">✅</div>
+            <div class="success-text">оплата прошла<br>успешно!</div>
+            <button class="primary-btn" onclick="openScreen('main-screen')">на главную</button>
+        </div>
+
+        <div id="voice-confirm-screen" class="screen" style="justify-content: center;">
+            <div class="header"><h2>проверьте данные</h2></div>
+            <div class="confirm-box">
+                <h3>пополнить телефон:</h3>
+                <p>2 000 ₸</p>
+            </div>
+            <button class="primary-btn" style="background: #34C759; margin-bottom: 16px;" onclick="processPayment(2000)">подтвердить и оплатить</button>
+            <button class="primary-btn" style="background: #E5E5EA; color: #1C1C1E;" onclick="openScreen('main-screen')">отменить</button>
+        </div>
+
+        <div class="voice-overlay" id="voiceOverlay">
+            <div class="pulse-ring"><span class="btn-icon">🎤</span></div>
+            <div class="listening-text" id="voiceText">слушаю вас...</div>
+            <button class="close-btn" onclick="stopVoice()">отмена</button>
+        </div>
+
+    </div>
+
+    <script>
+        let currentAmount = "0";
+        let balance = 120000;
+        let voiceTimeout;
+
+        function openScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function updateBalanceUI() {
+            const formatted = balance.toLocaleString('ru-RU') + ' ₸';
+            document.getElementById('main-balance').innerText = formatted;
+            document.getElementById('card-balance').innerText = formatted;
+        }
+
+        // логика ввода суммы
+        function preparePayment(targetName) {
+            document.getElementById('payment-target-title').innerText = targetName;
+            currentAmount = "0";
+            updateAmountDisplay();
+            openScreen('amount-screen');
+        }
+
+        function pressKey(num) {
+            if (currentAmount === "0") {
+                currentAmount = num.toString();
+            } else if (currentAmount.length < 6) { // лимит ввода
+                currentAmount += num.toString();
+            }
+            updateAmountDisplay();
+        }
+
+        function clearAmount() {
+            currentAmount = "0";
+            updateAmountDisplay();
+        }
+
+        function updateAmountDisplay() {
+            const display = document.getElementById('amount-display');
+            const payBtn = document.getElementById('pay-btn');
+            
+            if (currentAmount === "0") {
+                display.innerText = "0 ₸";
+                display.classList.add('empty');
+                payBtn.disabled = true;
+            } else {
+                display.innerText = parseInt(currentAmount).toLocaleString('ru-RU') + " ₸";
+                display.classList.remove('empty');
+                payBtn.disabled = false;
+            }
+        }
+
+        // процесс оплаты
+        function processPayment(fixedAmount = null) {
+            let amountToDeduct = fixedAmount ? fixedAmount : parseInt(currentAmount);
+            
+            if (amountToDeduct > balance) {
+                alert("недостаточно средств на счете!");
+                return;
+            }
+            
+            balance -= amountToDeduct;
+            updateBalanceUI();
+            openScreen('success-screen');
+        }
+
+        // голосовой помощник
+        function startVoice() {
+            const overlay = document.getElementById('voiceOverlay');
+            const text = document.getElementById('voiceText');
+            
+            overlay.classList.add('active');
+            text.innerText = "слушаю вас...";
+
+            voiceTimeout = setTimeout(() => {
+                text.innerText = "поняла. пополняю телефон на 2000 тенге.";
+                
+                setTimeout(() => {
+                    overlay.classList.remove('active');
+                    openScreen('voice-confirm-screen');
+                }, 2000);
+
+            }, 2500);
+        }
+
+        function stopVoice() {
+            document.getElementById('voiceOverlay').classList.remove('active');
+            clearTimeout(voiceTimeout);
+        }
+    </script>
+
+</body>
+</html>
